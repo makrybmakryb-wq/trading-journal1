@@ -2,8 +2,8 @@
 // Les données appartiennent à ce navigateur, sur cet appareil et pour ce site.
 import type { Trade } from '../../shared/types'
 
-// Nom technique interne conservé tel quel : le changer ferait perdre les trades déjà enregistrés dans le navigateur.
-const DB_NAME = 'trading-journal'
+// Nom propre à CE site (trading-journal1) : les trades de l'autre site (même domaine github.io) ne sont pas partagés.
+const DB_NAME = 'trading-journal1'
 const STORE = 'trades'
 
 let dbPromise: Promise<IDBDatabase> | null = null

@@ -30,7 +30,7 @@ export const useStore = () => {
   return s
 }
 
-const CAPITAL_KEY = 'tj.startingCapital'
+const CAPITAL_KEY = 'tj1.startingCapital'
 export const DEFAULT_CAPITAL = 100
 
 export function StoreProvider({ children }: { children: ReactNode }) {

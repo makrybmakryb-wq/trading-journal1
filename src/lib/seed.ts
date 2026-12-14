@@ -22,7 +22,7 @@ export async function seedDemo(): Promise<number> {
   const hm = (h: number, m: number) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
   const trades: Trade[] = []
   const today = new Date()
-  let capital = Number(localStorage.getItem('tj.startingCapital')) || DEFAULT_CAPITAL
+  let capital = Number(localStorage.getItem('tj1.startingCapital')) || DEFAULT_CAPITAL
   const start = capital
   let id = 0
 
