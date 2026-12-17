@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ImagePlus, Trash2 } from 'lucide-react'
-import { ASSETS, ASSET_MARKET, MARKETS, STRATEGIES, TOUCHES, type Direction, type Market, type Touch, type Trade, type TradeInput } from '../../shared/types'
+import { ASSETS, ASSET_MARKET, MARKETS, STRATEGIES, TOUCHES, type Direction, type Market, type TakeProfit, type Touch, type Trade, type TradeInput } from '../../shared/types'
 import { computeTrade } from '../../shared/calc'
 import { suggestQuantity, tradesBefore } from '../../shared/sizing'
 import { useStore } from '../lib/store'
@@ -22,7 +22,8 @@ type FormState = {
   amount: string // montant engagé en $
   touched: '' | Touch
   rr: string
-  followedPlan: '' | 'yes' | 'no'
+  tp: Record<1 | 2 | 3, { on: boolean; price: string; percent: string }> // TP1/TP2/TP3 : coché, prix de sortie, % de la position retiré
+  followedPlan: 'yes' | 'no'
   strategy: string
   comment: string
   mistakes: string
@@ -30,6 +31,16 @@ type FormState = {
 }
 
 const s = (v: number | string | null | undefined) => (v === null || v === undefined ? '' : String(v))
+
+const LEVELS = [1, 2, 3] as const
+
+function initialTp(t: Trade | null): FormState['tp'] {
+  const get = (level: 1 | 2 | 3) => {
+    const x = t?.takeProfits?.find((v) => v.level === level)
+    return { on: !!x, price: s(x?.price), percent: s(x?.percent) }
+  }
+  return { 1: get(1), 2: get(2), 3: get(3) }
+}
 
 function initial(t: Trade | null, defaultDate?: string): FormState {
   const known = t ? (ASSETS as readonly string[]).includes(t.asset) : true
@@ -46,7 +57,8 @@ function initial(t: Trade | null, defaultDate?: string): FormState {
     amount: s(t?.amount ?? (t?.quantity != null && t?.entryPrice != null ? Math.round(t.quantity * t.entryPrice * 100) / 100 : null)),
     touched: t?.touched ?? '',
     rr: s(t?.rr),
-    followedPlan: t?.followedPlan == null ? '' : t.followedPlan ? 'yes' : 'no',
+    tp: initialTp(t),
+    followedPlan: t?.followedPlan === false ? 'no' : 'yes', // « Oui » par défaut
     strategy: s(t?.strategy),
     comment: s(t?.comment),
     mistakes: s(t?.mistakes),
@@ -163,6 +175,17 @@ export function TradeFormModal({
     else if (q <= 0) e.amount = 'Doit être positif'
     const rr = num(f.rr)
     if (rr !== null && rr <= 0) e.rr = 'Doit être positif'
+    let totalPct = 0
+    for (const l of LEVELS) {
+      const t = f.tp[l]
+      if (!t.on) continue
+      const price = num(t.price)
+      const pct = num(t.percent)
+      if (price === null || Number.isNaN(price) || price <= 0) e[`tp${l}Price`] = 'Prix invalide'
+      if (pct === null || Number.isNaN(pct) || pct <= 0 || pct > 100) e[`tp${l}Percent`] = '1 à 100 %'
+      else totalPct += pct
+    }
+    if (totalPct > 100) e.tpTotal = `Total des TP : ${Math.round(totalPct * 100) / 100} % (maximum 100 % de la position)`
     return e
   }
 
@@ -190,7 +213,8 @@ export function TradeFormModal({
       touched: f.touched || null,
       rr: num(f.rr),
       strategy: f.strategy || null,
-      followedPlan: f.followedPlan === '' ? null : f.followedPlan === 'yes',
+      followedPlan: f.followedPlan === 'yes',
+      takeProfits: LEVELS.filter((l) => f.tp[l].on).map((l): TakeProfit => ({ level: l, price: num(f.tp[l].price), percent: num(f.tp[l].percent) })),
       comment: f.comment || null,
       mistakes: f.mistakes || null,
       lessons: f.lessons || null,
@@ -206,6 +230,11 @@ export function TradeFormModal({
     } finally {
       setSaving(false)
     }
+  }
+
+  const setTp = (l: 1 | 2 | 3, patch: Partial<FormState['tp'][1]>) => {
+    setF((p) => ({ ...p, tp: { ...p.tp, [l]: { ...p.tp[l], ...patch } } }))
+    setErrors((p) => ({ ...p, [`tp${l}Price`]: '', [`tp${l}Percent`]: '', tpTotal: '' }))
   }
 
   const err = (k: string) => (errors[k] ? { 'aria-invalid': true as const } : {})
@@ -293,6 +322,30 @@ export function TradeFormModal({
             <input inputMode="decimal" className="field" placeholder="2" value={f.rr} onChange={(e) => set('rr', e.target.value)} {...err('rr')} />
           </Field>
           <p className="sm:col-span-3 text-xs text-muted">Capital actuel : {fmtMoney(sizing.capital, 'USD')}</p>
+
+          {/* Prises de profit partielles */}
+          <div className="sm:col-span-3 space-y-3 border-t border-line pt-4">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <span className="text-xs font-medium text-ink/80">Prises de profit</span>
+              {LEVELS.map((l) => (
+                <label key={l} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <input type="checkbox" className="h-4 w-4 accent-accent" checked={f.tp[l].on} onChange={(e) => setTp(l, { on: e.target.checked })} />
+                  TP{l}
+                </label>
+              ))}
+            </div>
+            {LEVELS.filter((l) => f.tp[l].on).map((l) => (
+              <div key={l} className="grid gap-4 sm:grid-cols-2">
+                <Field label={`TP${l} — prix de sortie`} error={errors[`tp${l}Price`]}>
+                  <input inputMode="decimal" className="field" value={f.tp[l].price} onChange={(e) => setTp(l, { price: e.target.value })} {...err(`tp${l}Price`)} />
+                </Field>
+                <Field label={`TP${l} — % de la position retiré`} hint="Ex. 50" error={errors[`tp${l}Percent`]}>
+                  <input inputMode="decimal" className="field" placeholder="50" value={f.tp[l].percent} onChange={(e) => setTp(l, { percent: e.target.value })} {...err(`tp${l}Percent`)} />
+                </Field>
+              </div>
+            ))}
+            {errors.tpTotal && <p className="text-xs text-loss">{errors.tpTotal}</p>}
+          </div>
         </Section>
 
         {/* --- Risque et résultat (tout est calculé) --- */}
@@ -319,7 +372,6 @@ export function TradeFormModal({
             <select className="field" value={f.followedPlan} onChange={(e) => set('followedPlan', e.target.value as FormState['followedPlan'])}>
               <option value="yes">Oui</option>
               <option value="no">Non</option>
-              <option value="">Non renseigné</option>
             </select>
           </Field>
           <Field label="Stratégie">

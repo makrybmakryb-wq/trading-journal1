@@ -6,8 +6,8 @@ export type Market = (typeof MARKETS)[number]
 export const DIRECTIONS = ['long', 'short'] as const
 export type Direction = (typeof DIRECTIONS)[number]
 
-/** Actifs proposés dans le menu déroulant (BTC en premier). « Autre » permet de saisir un nom libre. */
-export const ASSETS = ['BTC', 'ETH', 'EUR/USD', 'GOLD', 'NASD', 'Autre'] as const
+/** Actifs proposés dans le menu déroulant (GOLD par défaut, en premier). « Autre » permet de saisir un nom libre. */
+export const ASSETS = ['GOLD', 'BTC', 'ETH', 'EUR/USD', 'NASD', 'Autre'] as const
 
 /** Marché suggéré automatiquement selon l'actif choisi (modifiable dans le formulaire). */
 export const ASSET_MARKET: Record<string, Market> = {
@@ -18,7 +18,14 @@ export const ASSET_MARKET: Record<string, Market> = {
   NASD: 'Indices',
 }
 
-export const STRATEGIES = ['OPR', 'SMC', 'ITC', 'RESISTANCE', 'Indicateur', 'Autre'] as const
+export const STRATEGIES = ['OPR', 'Indicateur'] as const
+
+/** Prise de profit partielle : niveau (1, 2 ou 3), prix de sortie et % de la position retiré à ce niveau. */
+export interface TakeProfit {
+  level: 1 | 2 | 3
+  price: number | null
+  percent: number | null
+}
 
 /** Niveau touché en fin de trade : Take-profit ou Stop-loss. */
 export const TOUCHES = ['TP', 'SL'] as const
@@ -52,6 +59,7 @@ export interface Trade {
   rrRealized: number | null // résultat net / risque prévu (en R)
   strategy: string | null
   followedPlan: boolean | null
+  takeProfits?: TakeProfit[] | null // TP1 / TP2 / TP3 cochés (prix de sortie + % de la position retiré)
   screenshot: string | null // nom du fichier dans /uploads
   comment: string | null
   mistakes: string | null
@@ -77,6 +85,7 @@ export interface TradeInput {
   rr?: number | null
   strategy?: string | null
   followedPlan?: boolean | null
+  takeProfits?: TakeProfit[] | null
   comment?: string | null
   mistakes?: string | null
   lessons?: string | null

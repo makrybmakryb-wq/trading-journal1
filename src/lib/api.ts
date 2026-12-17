@@ -107,6 +107,7 @@ export const api = {
       rrRealized: c.rrRealized,
       strategy: text(input.strategy),
       followedPlan: input.followedPlan ?? null,
+      takeProfits: input.takeProfits?.length ? input.takeProfits : null,
       screenshot,
       comment: text(input.comment),
       mistakes: text(input.mistakes),

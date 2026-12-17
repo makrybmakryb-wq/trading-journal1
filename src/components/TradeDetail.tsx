@@ -45,6 +45,9 @@ export function TradeDetailModal({
           <Item label="Ratio R réalisé" value={t.rrRealized === null ? '—' : `${fmtNum(t.rrRealized, 2)} R`} color={pnlColor(t.rrRealized)} />
           <Item label="Plan respecté" value={t.followedPlan === null ? '—' : t.followedPlan ? 'Oui ✓' : 'Non ✗'} color={t.followedPlan === null ? '' : t.followedPlan ? 'text-gain' : 'text-loss'} />
           <Item label="Stratégie" value={t.strategy ?? '—'} />
+          {t.takeProfits?.map((tp) => (
+            <Item key={tp.level} label={`TP${tp.level}`} value={`${fmtNum(tp.price, 6)} · ${fmtNum(tp.percent, 2)} %`} />
+          ))}
         </div>
 
         <Note title="Commentaire / analyse" text={t.comment} />
