@@ -135,6 +135,7 @@ export function TradeFormModal({
         amount: num(f.amount),
         touched: f.touched || null,
         rr: num(f.rr),
+        takeProfits: LEVELS.filter((l) => f.tp[l].on).map((l): TakeProfit => ({ level: l, price: num(f.tp[l].price), percent: num(f.tp[l].percent) })),
       }),
     [f],
   )

@@ -9,6 +9,13 @@ import type { Trade } from './types'
 // Long 1 000 $ @100 → 110 : brut 100 ; frais 0,0005 % × 1 000 = 0,005 ; net 99,995 ; R réalisé = RR saisi
 const long = computeTrade({ direction: 'long', entryPrice: 100, exitPrice: 110, amount: 1000, touched: 'TP', rr: 2 })
 assert.equal(long.grossResult, 100)
+// TP1 partiel : entrée 8000, TP1 8100 (50 % retirés), le reste sort à 8000 (break-even) → brut = 10 000 × 50 % × 1,25 % = 62,5
+const be = computeTrade({ direction: 'long', entryPrice: 8000, exitPrice: 8000, amount: 10000, takeProfits: [{ level: 1, price: 8100, percent: 50 }] })
+assert.equal(be.grossResult, 62.5)
+// Short, TP1 à 7900 (50 %) puis le reste ressort à 8000 → même gain de 62,5
+assert.equal(computeTrade({ direction: 'short', entryPrice: 8000, exitPrice: 8000, amount: 10000, takeProfits: [{ level: 1, price: 7900, percent: 50 }] }).grossResult, 62.5)
+// TP1 50 % à 8100 + TP2 25 % à 8200, 25 % restants à 8000 → 10 000 × (0,5 × 1,25 % + 0,25 × 2,5 %) = 125
+assert.equal(computeTrade({ direction: 'long', entryPrice: 8000, exitPrice: 8000, amount: 10000, takeProfits: [{ level: 1, price: 8100, percent: 50 }, { level: 2, price: 8200, percent: 25 }] }).grossResult, 125)
 assert.equal(long.fees, 0.005)
 assert.equal(long.netResult, 99.995)
 assert.equal(long.rrRealized, 2)

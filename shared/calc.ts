@@ -1,7 +1,7 @@
 // Calculs automatiques d'un trade. Utilisé à l'enregistrement ET par le formulaire (aperçu en direct)
 // pour garantir des résultats identiques. Tout est en dollars.
 
-import type { Direction, Touch } from './types'
+import type { Direction, TakeProfit, Touch } from './types'
 
 /** Commission : 0,0005 % (= 0,000005) du montant engagé, uniquement à l'ENTRÉE. Ex. 1 000 000 $ → 5 $. */
 export const FEE_RATE = 0.0005 / 100
@@ -14,6 +14,8 @@ export interface CalcInput {
   amount?: number | null
   touched?: Touch | null
   rr?: number | null
+  /** Sorties partielles : chaque TP retire `percent` % de la position au prix `price`. Le reste sort au prix de sortie. */
+  takeProfits?: TakeProfit[] | null
 }
 
 export interface CalcOutput {
@@ -36,6 +38,8 @@ const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d
 /**
  * Formules :
  *  - Brut (long)  = montant × (sortie − entrée) ÷ entrée     Brut (short) = montant × (entrée − sortie) ÷ entrée
+ *  - Avec TP partiels : brut = Σ [montant × % retiré au TP × (prix TP − entrée) ÷ entrée]
+ *                             + montant × (100 % − Σ % retirés) × (sortie − entrée) ÷ entrée   (signe inversé en short)
  *  - Frais        = 0,0005 % × montant (à l'entrée seulement)
  *  - Net          = Brut − frais
  *  - % gain/perte = Net ÷ montant × 100
@@ -45,7 +49,18 @@ export function computeTrade(i: CalcInput): CalcOutput {
   const sign = i.direction === 'long' ? 1 : -1
   const ready = isNum(i.entryPrice) && i.entryPrice > 0 && isNum(i.exitPrice) && isNum(i.amount)
 
-  const autoGross = ready ? round(((i.exitPrice! - i.entryPrice!) / i.entryPrice!) * sign * i.amount!, 4) : null
+  // Sorties partielles valides (prix et % renseignés), le total des % est plafonné à 100 %.
+  let left = 1
+  let partial = 0
+  if (ready) {
+    for (const tp of i.takeProfits ?? []) {
+      if (!isNum(tp.price) || tp.price <= 0 || !isNum(tp.percent) || tp.percent <= 0 || left <= 0) continue
+      const share = Math.min(tp.percent / 100, left)
+      partial += i.amount! * share * sign * ((tp.price - i.entryPrice!) / i.entryPrice!)
+      left -= share
+    }
+  }
+  const autoGross = ready ? round(partial + i.amount! * left * sign * ((i.exitPrice! - i.entryPrice!) / i.entryPrice!), 4) : null
   const gross = autoGross ?? 0
   const fees = isNum(i.amount) ? round(FEE_RATE * i.amount, 6) : 0
   const net = round(gross - fees, 4)

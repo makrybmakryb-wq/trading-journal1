@@ -77,6 +77,7 @@ export const api = {
       amount: nullable(input.amount),
       touched: input.touched ?? null,
       rr: nullable(input.rr),
+      takeProfits: input.takeProfits,
     })
 
     let screenshot = existing?.screenshot ?? null
